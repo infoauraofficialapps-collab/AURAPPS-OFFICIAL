@@ -1,0 +1,49 @@
+<!doctype html><html lang="bn"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AURA-APPS</title><link rel="icon" href="/icon.png">
+<style>
+:root{--g:#168a68;--d:#0d4f3d;--bg:#eef8f4;--c:#fff;--t:#12271f}
+@media(prefers-color-scheme:dark){:root{--bg:#0c1a16;--c:#152b24;--t:#e6f5ee}}
+*{box-sizing:border-box;margin:0}body{font:16px system-ui,sans-serif;background:var(--bg);color:var(--t);height:100dvh}
+#app{max-width:520px;margin:auto;height:100%;display:flex;flex-direction:column}
+header{background:linear-gradient(120deg,var(--d),var(--g));color:#fff;padding:16px;display:flex;gap:12px;align-items:center;border-radius:0 0 26px 26px}header b{flex:1;font-size:20px}
+input,button{font:inherit;padding:13px 16px;border-radius:24px;border:1px solid #16876855;background:var(--c);color:var(--t)}
+button{background:var(--g);color:#fff;border:0}header button{background:#ffffff2b;padding:8px 14px}
+form.auth{margin:auto;width:100%;padding:24px;display:grid;gap:12px;text-align:center}.auth img{width:96px;margin:auto;border-radius:24px}
+a{color:var(--g);cursor:pointer}main{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
+.row{background:var(--c);padding:14px;border-radius:22px 6px 22px 22px;cursor:pointer}.row small{display:block;opacity:.65;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.m{max-width:80%;padding:10px 14px;background:var(--c);border-radius:4px 18px 18px;align-self:flex-start;white-space:pre-wrap;overflow-wrap:anywhere}.m.me{align-self:flex-end;background:var(--g);color:#fff;border-radius:18px 4px 18px 18px}.m small{display:block;font-size:11px;opacity:.7;text-align:right}
+footer{display:flex;gap:8px;padding:10px}footer input{flex:1;min-width:0}
+</style><div id="app"></div>
+<script>
+const app=document.getElementById('app');let S,open,mode='login',email,es;
+function el(t,p={},...k){const e=Object.assign(document.createElement(t),p);e.append(...k);return e}
+async function api(n,b={}){const r=await fetch('/api/'+n,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});const j=await r.json();if(!r.ok)throw Error(j.error);return j}
+const fail=e=>alert(e.message);
+function auth(){
+ const F={login:[['phone','ফোন নম্বর'],['password','পাসওয়ার্ড','password']],register:[['name','আপনার নাম'],['phone','ফোন নম্বর (01… বা +কোড)'],['email','ইমেইল','email'],['password','পাসওয়ার্ড (৮+ অক্ষর)','password']],verify:[['code','ইমেইলে আসা ৬ সংখ্যার কোড']]}[mode];
+ const btn=el('button',{},{login:'লগইন',register:'কোড পাঠান',verify:'যাচাই করুন'}[mode]);
+ const f=el('form',{className:'auth'},el('img',{src:'/icon.png',alt:'AURA'}),el('h2',{},'AURA-APPS'),...F.map(([n,p,t])=>el('input',{name:n,placeholder:p,type:t||'text',required:true})),btn,el('a',{onclick(){mode=mode==='login'?'register':'login';auth()}},mode==='login'?'নতুন অ্যাকাউন্ট খুলুন':'লগইনে ফিরে যান'));
+ f.onsubmit=async e=>{e.preventDefault();btn.disabled=true;const d=Object.fromEntries(new FormData(f));
+  try{if(mode==='register'){await api('register',d);email=d.email;mode='verify';auth()}else{await api(mode,{...d,email});await start()}}catch(x){fail(x);btn.disabled=false}};
+ app.replaceChildren(f);
+}
+function draw(){
+ const old=document.getElementById('msg'),typed=old?old.value:'';
+ const main=el('main');
+ if(!open){
+  const list=S.people.map(p=>({p,m:S.msgs.filter(m=>m.from===p.id||m.to===p.id).pop()})).sort((a,b)=>b.m.at-a.m.at);
+  list.forEach(({p,m})=>main.append(el('div',{className:'row',onclick(){open=p;draw()}},el('b',{},p.name),el('small',{},m.text))));
+  if(!list.length)main.append(el('p',{},'এখনো কোনো চ্যাট নেই। "নতুন চ্যাট" চেপে বন্ধুর নম্বর দিন।'));
+  app.replaceChildren(el('header',{},el('b',{},'AURA-APPS'),el('button',{onclick:add},'নতুন চ্যাট'),el('button',{async onclick(){await api('logout');es.close();mode='login';auth()}},'বের হন')),main);return;
+ }
+ S.msgs.filter(m=>m.from===open.id||m.to===open.id).forEach(m=>main.append(el('div',{className:'m'+(m.from===S.me.id?' me':'')},m.text,el('small',{},new Date(m.at).toLocaleTimeString('bn-BD',{hour:'numeric',minute:'2-digit'})))));
+ const input=el('input',{id:'msg',placeholder:'মেসেজ লিখুন',autocomplete:'off',value:typed});
+ const f=el('form',{},el('footer',{},input,el('button',{},'পাঠান')));
+ f.onsubmit=async e=>{e.preventDefault();const text=input.value;if(!text.trim())return;input.value='';try{await api('send',{to:open.id,text})}catch(x){input.value=text;fail(x)}};
+ app.replaceChildren(el('header',{},el('button',{onclick(){open=null;input.value='';draw()}},'ফিরুন'),el('b',{},open.name)),main,f);
+ main.scrollTop=main.scrollHeight;if(old)input.focus();
+}
+async function add(){const phone=prompt('বন্ধুর ফোন নম্বর');if(!phone)return;try{open=(await api('find',{phone})).user;draw()}catch(e){fail(e)}}
+async function load(){S=await api('state');draw()}
+async function start(){open=null;await load();es?.close();es=new EventSource('/events');es.onmessage=es.onopen=()=>load().catch(()=>{})}
+start().catch(auth);
+</script></html>
