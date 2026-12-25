@@ -1,6 +1,7 @@
 const http=require('http'),tls=require('tls'),fs=require('fs'),crypto=require('crypto'),path=require('path');
-const DIR=__dirname,DBF=path.join(DIR,'data.json');
-const env=fs.existsSync(DIR+'/config.json')?JSON.parse(fs.readFileSync(DIR+'/config.json')):{};
+const DIR=__dirname,DBF=path.join(process.env.DATA_DIR||DIR,'data.json');
+const cfg=fs.existsSync(DIR+'/config.json')?JSON.parse(fs.readFileSync(DIR+'/config.json')):{};
+const env={gmail:process.env.GMAIL||cfg.gmail,appPassword:process.env.APP_PASSWORD||cfg.appPassword,port:process.env.PORT||cfg.port||3000};
 let db={users:[],msgs:[],sessions:{}};
 if(fs.existsSync(DBF))db=JSON.parse(fs.readFileSync(DBF));
 const save=()=>{fs.writeFileSync(DBF+'.tmp',JSON.stringify(db));fs.renameSync(DBF+'.tmp',DBF)};
@@ -69,7 +70,7 @@ const token=r=>(/(?:^|; )s=([a-f0-9]{64})/.exec(r.headers.cookie||'')||[])[1];
 const files={'/':['index.html','text/html; charset=utf-8'],'/icon.png':['icon.png','image/png']};
 http.createServer(async(req,res)=>{
  const me=db.users.find(u=>u.id===db.sessions[token(req)]);
- if(files[req.url]){const[f,t]=files[req.url];res.writeHead(200,{'Content-Type':t});return res.end(fs.readFileSync(path.join(DIR,'public',f)))}
+ if(files[req.url]){const[f,t]=files[req.url];res.writeHead(200,{'Content-Type':t});return res.end(fs.readFileSync([path.join(DIR,f),path.join(DIR,'public',f)].find(p=>fs.existsSync(p))))}
  if(req.url==='/events'&&me){res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-cache'});res.write('\n');const set=streams.get(me.id)||new Set();streams.set(me.id,set.add(res));return req.on('close',()=>set.delete(res))}
  const fn=req.method==='POST'&&req.url.startsWith('/api/')&&api[req.url.slice(5)];
  if(!fn||!Object.hasOwn(api,req.url.slice(5))||!/^application\/json/.test(req.headers['content-type']||'')){res.writeHead(404);return res.end()}
