@@ -19,11 +19,11 @@ function el(t,p={},...k){const e=Object.assign(document.createElement(t),p);e.ap
 async function api(n,b={}){const r=await fetch('/api/'+n,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});const j=await r.json();if(!r.ok)throw Error(j.error);return j}
 const fail=e=>alert(e.message);
 function auth(){
- const F={login:[['phone','ফোন নম্বর'],['password','পাসওয়ার্ড','password']],register:[['name','আপনার নাম'],['phone','ফোন নম্বর (01… বা +কোড)'],['email','ইমেইল','email'],['password','পাসওয়ার্ড (৮+ অক্ষর)','password']],verify:[['code','ইমেইলে আসা ৬ সংখ্যার কোড']]}[mode];
+ const F={login:[['phone','ফোন নম্বর'],['password','পাসওয়ার্ড','password']],register:[['name','আপনার নাম'],['phone','ফোন নম্বর (01… বা +কোড)'],['email','ইমেইল (ঐচ্ছিক)','email'],['password','পাসওয়ার্ড (৮+ অক্ষর)','password']],verify:[['code','ইমেইলে আসা ৬ সংখ্যার কোড']]}[mode];
  const btn=el('button',{},{login:'লগইন',register:'কোড পাঠান',verify:'যাচাই করুন'}[mode]);
- const f=el('form',{className:'auth'},el('img',{src:'/icon.png',alt:'AURA'}),el('h2',{},'AURA-APPS'),...F.map(([n,p,t])=>el('input',{name:n,placeholder:p,type:t||'text',required:true})),btn,el('a',{onclick(){mode=mode==='login'?'register':'login';auth()}},mode==='login'?'নতুন অ্যাকাউন্ট খুলুন':'লগইনে ফিরে যান'));
+ const f=el('form',{className:'auth'},el('img',{src:'/icon.png',alt:'AURA'}),el('h2',{},'AURA-APPS'),...F.map(([n,p,t])=>el('input',{name:n,placeholder:p,type:t||'text',required:n!=='email'})),btn,el('a',{onclick(){mode=mode==='login'?'register':'login';auth()}},mode==='login'?'নতুন অ্যাকাউন্ট খুলুন':'লগইনে ফিরে যান'));
  f.onsubmit=async e=>{e.preventDefault();btn.disabled=true;const d=Object.fromEntries(new FormData(f));
-  try{if(mode==='register'){await api('register',d);email=d.email;mode='verify';auth()}else{await api(mode,{...d,email});await start()}}catch(x){fail(x);btn.disabled=false}};
+  try{if(mode==='register'){const r=await api('register',d);if(r.me){await start();return}email=d.email;mode='verify';auth()}else{await api(mode,{...d,email});await start()}}catch(x){fail(x);btn.disabled=false}};
  app.replaceChildren(f);
 }
 function draw(){

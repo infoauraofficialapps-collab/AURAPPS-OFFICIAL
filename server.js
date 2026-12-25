@@ -31,11 +31,15 @@ const api={
  async register(b,req,res){
   const name=String(b.name||'').trim().slice(0,40),phone=phoneOf(b.phone),email=String(b.email||'').trim().toLowerCase(),pw=String(b.password||'');
   need(name&&phone,'নাম আর সঠিক ফোন নম্বর দিন');
-  need(/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(email),'সঠিক ইমেইল দিন');
+  const mailOn=!!(env.gmail&&env.appPassword);
+  if(mailOn||email)need(/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(email),'সঠিক ইমেইল দিন');
   need(pw.length>=8,'পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে');
-  need(!db.users.some(u=>u.phone===phone||u.email===email),'এই নম্বর বা ইমেইলে অ্যাকাউন্ট আছে');
+  need(!db.users.some(u=>u.phone===phone||(email&&u.email===email)),'এই নম্বর বা ইমেইলে অ্যাকাউন্ট আছে');
+  const salt=crypto.randomBytes(16).toString('hex');
+  if(!mailOn){need(!limit('r'+req.socket.remoteAddress,10,3600000),'একটু পরে আবার চেষ্টা করুন');
+   const u={id:crypto.randomUUID(),name,phone,email,salt,hash:hash(pw,salt)};db.users.push(u);return login(res,u)}
   need(!limit('m'+email,1,60000)&&!limit('mail',100,3600000),'একটু পরে আবার চেষ্টা করুন');
-  const code=String(crypto.randomInt(100000,1000000)),salt=crypto.randomBytes(16).toString('hex');
+  const code=String(crypto.randomInt(100000,1000000));
   try{await mail(email,code)}catch(e){console.error(e.message);throw new E('ইমেইল পাঠানো যায়নি')}
   pending.set(email,{code,tries:0,exp:Date.now()+300000,user:{name,phone,email,salt,hash:hash(pw,salt)}});
   return {ok:1};
